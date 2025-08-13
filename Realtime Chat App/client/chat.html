@@ -1,0 +1,84 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Chat</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/socket.io/socket.io.js"></script>
+</head>
+<body class="bg-blue-100 p-6">
+  <div class="max-w-4xl mx-auto bg-white shadow-lg rounded-xl p-4">
+    <h1 class="text-2xl font-bold mb-4">Private Chat</h1>
+    <div class="flex space-x-4">
+      <div class="w-1/4">
+        <h2 class="font-semibold mb-2">Users</h2>
+        <ul id="userList" class="space-y-2"></ul>
+      </div>
+      <div class="w-3/4">
+        <ul id="messages" class="border p-4 h-64 overflow-y-auto mb-4 rounded bg-gray-50"></ul>
+        <form id="form" class="flex">
+          <input id="input" class="flex-1 border p-2 rounded-l" placeholder="Message..." />
+          <button class="bg-blue-500 text-white px-4 rounded-r">Send</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <script>
+    const socket = io();
+    const userList = document.getElementById('userList');
+    const messages = document.getElementById('messages');
+    const form = document.getElementById('form');
+    const input = document.getElementById('input');
+
+    let currentUser = prompt("Enter your username (again for now):");
+    let chatWith = null;
+
+    fetch('/users').then(res => res.json()).then(users => {
+      users.forEach(u => {
+        if (u.username !== currentUser) {
+          const li = document.createElement('li');
+          li.textContent = u.username;
+          li.className = "cursor-pointer hover:underline text-blue-700";
+          li.onclick = () => {
+            chatWith = u.username;
+            socket.emit('join', { sender: currentUser, receiver: chatWith });
+            messages.innerHTML = '';
+          };
+          userList.appendChild(li);
+        }
+      });
+    });
+
+    form.addEventListener('submit', function(e) {
+      e.preventDefault();
+      const msg = input.value.trim();
+
+      if (!chatWith) {
+        alert("Please select a user to chat with.");
+        return;
+      }
+
+      if (msg !== '') {
+        socket.emit('private message', {
+          sender: currentUser,
+          receiver: chatWith,
+          message: msg
+        });
+
+        const li = document.createElement('li');
+        li.textContent = `You: ${msg}`;
+        messages.appendChild(li);
+        messages.scrollTop = messages.scrollHeight;
+        input.value = '';
+      }
+    });
+
+    socket.on('private message', ({ sender, message }) => {
+      const li = document.createElement('li');
+      li.textContent = sender + ": " + message;
+      messages.appendChild(li);
+      messages.scrollTop = messages.scrollHeight;
+    });
+  </script>
+</body>
+</html>
